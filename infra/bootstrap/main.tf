@@ -111,9 +111,10 @@ resource "aws_iam_openid_connect_provider" "github" {
 
 # The "sub" claim says WHERE a workflow runs. Pinning it is the security
 # boundary: forks, other repos and other branches can't assume these roles.
-#   repo:OWNER/REPO:pull_request          - any PR job in this repo
-#   repo:OWNER/REPO:ref:refs/heads/main   - jobs on main (no environment)
-#   repo:OWNER/REPO:environment:dev       - jobs that declare `environment: dev`
+#   <prefix>:pull_request          - any PR job in this repo
+#   <prefix>:ref:refs/heads/main   - jobs on main (no environment)
+#   <prefix>:environment:dev       - jobs that declare `environment: dev`
+# where <prefix> = repo:OWNER@OWNER_ID/REPO@REPO_ID (GitHub immutable subject).
 data "aws_iam_policy_document" "plan_trust" {
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
@@ -130,8 +131,8 @@ data "aws_iam_policy_document" "plan_trust" {
       test     = "StringEquals"
       variable = "${local.oidc_url}:sub"
       values = [
-        "repo:${var.github_repo}:pull_request",
-        "repo:${var.github_repo}:ref:refs/heads/main",
+        "${var.github_oidc_subject_prefix}:pull_request",
+        "${var.github_oidc_subject_prefix}:ref:refs/heads/main",
       ]
     }
   }
@@ -155,7 +156,7 @@ data "aws_iam_policy_document" "deploy_trust" {
     condition {
       test     = "StringEquals"
       variable = "${local.oidc_url}:sub"
-      values   = ["repo:${var.github_repo}:environment:${var.deploy_environment}"]
+      values   = ["${var.github_oidc_subject_prefix}:environment:${var.deploy_environment}"]
     }
   }
 }
