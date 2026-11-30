@@ -1,21 +1,37 @@
 # Weekly dependency PRs. Each one runs the normal pipelines (plan/test), so
 # upgrades are reviewed like any other change instead of drifting silently.
+# Related updates are GROUPED: one PR per ecosystem instead of a PR storm.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
 
   - package-ecosystem: nuget
     directory: /app
     schedule:
       interval: weekly
+    groups:
+      nuget:
+        patterns: ["*"]
+    ignore:
+      # Stay on the .NET 10 LTS train; moving to .NET 11 (STS) is a
+      # deliberate decision, not a bot PR.
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
     directory: /app
     schedule:
       interval: weekly
+    ignore:
+      # Base image majors must match the app's TargetFramework (net10.0).
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: terraform
     directories:
@@ -23,3 +39,6 @@ updates:
       - /infra/bootstrap
     schedule:
       interval: weekly
+    groups:
+      terraform:
+        patterns: ["*"]
