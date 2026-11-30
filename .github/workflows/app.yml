@@ -131,8 +131,16 @@ jobs:
             "https://$cf/health"
           echo
 
-          code=$(curl --silent --output /dev/null --write-out '%{http_code}' "http://$alb/health")
-          echo "Direct ALB request returned $code (expected 403)"
-          [ "$code" = "403" ]
+          # Two locks guard the ALB. From a non-CloudFront IP (like this runner)
+          # the security group drops the connection first -> curl reports 000.
+          # If that ever opened up, the listener's header check returns 403.
+          # Anything else (e.g. 200) means the origin is exposed: fail.
+          code=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            --connect-timeout 5 --max-time 10 "http://$alb/health" || true)
+          echo "Direct ALB request returned '$code' (000 = blocked by SG, 403 = blocked by header rule)"
+          case "$code" in
+            000|403) echo "Origin is locked down." ;;
+            *) echo "::error::ALB answered $code to a direct request - origin is exposed"; exit 1 ;;
+          esac
 
           echo "### Deployed \`${GITHUB_SHA::7}\` → https://$cf" >> "$GITHUB_STEP_SUMMARY"
