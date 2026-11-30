@@ -1,4 +1,3 @@
-using Amazon.S3;
 using HealthPortal.Data;
 using HealthPortal.Infrastructure;
 using Microsoft.AspNetCore.DataProtection;
@@ -17,9 +16,8 @@ builder.Services.AddSingleton<Database>();
 builder.Services.AddSingleton<ProviderRepository>();
 builder.Services.AddHostedService<DatabaseInitializer>();
 
-// --- S3 --------------------------------------------------------------------
+// --- S3 (optional) ---------------------------------------------------------
 // Region comes from AWS_REGION, credentials from the ECS task role.
-builder.Services.AddSingleton<IAmazonS3>(_ => new AmazonS3Client());
 builder.Services.AddSingleton<DocumentStore>();
 
 // --- ECS task metadata (Platform page) -------------------------------------
