@@ -10,10 +10,18 @@ public sealed record StoredDocument(string Key, string FileName, long Size, Date
 /// SDK's default chain picks up the ECS *task role* automatically, scoped by
 /// IAM to just this bucket.
 /// </summary>
-public sealed class DocumentStore(AppSettings settings, IAmazonS3 s3)
+public sealed class DocumentStore(AppSettings settings)
 {
     public const string Prefix = "intake/";
     private static readonly TimeSpan LinkLifetime = TimeSpan.FromMinutes(5);
+
+    // Created ONLY when a bucket is configured. Constructing an AmazonS3Client
+    // throws if no region can be resolved - which is exactly the case on a CI
+    // runner or a laptop without AWS config. An optional dependency must never
+    // be able to break pages that don't use it.
+    private readonly IAmazonS3? _s3 = settings.DocumentsConfigured ? new AmazonS3Client() : null;
+
+    private IAmazonS3 S3 => _s3 ?? throw new InvalidOperationException("Document storage is not configured.");
 
     public bool IsConfigured => settings.DocumentsConfigured;
     public string? BucketName => settings.DocsBucket;
@@ -27,7 +35,7 @@ public sealed class DocumentStore(AppSettings settings, IAmazonS3 s3)
         var key = $"{Prefix}{DateTime.UtcNow:yyyyMMdd-HHmmss}-{safeName}";
 
         await using var stream = file.OpenReadStream();
-        await s3.PutObjectAsync(new PutObjectRequest
+        await S3.PutObjectAsync(new PutObjectRequest
         {
             BucketName = settings.DocsBucket,
             Key = key,
@@ -38,7 +46,7 @@ public sealed class DocumentStore(AppSettings settings, IAmazonS3 s3)
 
     public async Task<IReadOnlyList<StoredDocument>> ListAsync(CancellationToken ct)
     {
-        var response = await s3.ListObjectsV2Async(new ListObjectsV2Request
+        var response = await S3.ListObjectsV2Async(new ListObjectsV2Request
         {
             BucketName = settings.DocsBucket,
             Prefix = Prefix,
@@ -51,7 +59,7 @@ public sealed class DocumentStore(AppSettings settings, IAmazonS3 s3)
         {
             // Presigned URL: the browser downloads straight from S3 for a few
             // minutes, while the bucket itself stays fully private.
-            var url = await s3.GetPreSignedURLAsync(new GetPreSignedUrlRequest
+            var url = await S3.GetPreSignedURLAsync(new GetPreSignedUrlRequest
             {
                 BucketName = settings.DocsBucket,
                 Key = obj.Key,
