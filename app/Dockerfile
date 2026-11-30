@@ -3,7 +3,7 @@
 # image contains just the ASP.NET runtime on Alpine (~120 MB) plus our DLLs.
 
 # ---- build stage -------------------------------------------------------------
-FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0-alpine AS build
 WORKDIR /src
 
 # Copy ONLY the project file first and restore. Docker caches this layer, so
