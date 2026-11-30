@@ -1,0 +1,138 @@
+# Application pipeline: build + test on every PR; on main, build an image
+# tagged with the commit SHA, push to ECR, roll it out to ECS, then smoke-test
+# the full ingress path (CloudFront -> ALB -> Fargate).
+name: app
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/**"
+      - ".github/workflows/app.yml"
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - ".github/workflows/app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: app-dev
+  cancel-in-progress: false
+
+# Names are fixed by Terraform (prefix medlab-dev).
+env:
+  ECR_REPOSITORY: medlab-dev/web
+  ECS_CLUSTER: medlab-dev
+  ECS_SERVICE: medlab-dev-web
+  TASK_FAMILY: medlab-dev-web
+  CONTAINER_NAME: web
+  ALB_NAME: medlab-dev-alb
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore HealthPortal.slnx
+
+      - name: Build
+        run: dotnet build HealthPortal.slnx -c Release --no-restore
+
+      # Uses Microsoft.Testing.Platform (opted in via app/global.json).
+      - name: Test
+        run: dotnet test --solution HealthPortal.slnx -c Release --no-build
+
+      # Proves the Dockerfile still builds on PRs; nothing is pushed.
+      - name: Docker build
+        run: docker build -t healthportal:ci .
+
+  deploy:
+    needs: build-test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Log in to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # Tag = git SHA. ECR tags are immutable, so this tag can only ever point
+      # at this exact build: traceable from running task back to commit.
+      - name: Build and push image
+        id: image
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+        run: |
+          docker build -t "$IMAGE" app
+          docker push "$IMAGE"
+          echo "uri=$IMAGE" >> "$GITHUB_OUTPUT"
+
+      # Start from the latest registered revision (Terraform owns everything
+      # except the image), then swap in the new image.
+      - name: Fetch current task definition
+        run: |
+          aws ecs describe-task-definition --task-definition "$TASK_FAMILY" \
+            --query taskDefinition > task-def.json
+
+      - name: Render task definition
+        id: render
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-def.json
+          container-name: ${{ env.CONTAINER_NAME }}
+          image: ${{ steps.image.outputs.uri }}
+          environment-variables: |
+            APP_VERSION=${{ github.sha }}
+
+      # Registers a new revision and updates the service. ECS does a rolling
+      # deploy (min 100% / max 200%); the circuit breaker rolls back if new
+      # tasks fail health checks. wait-for-service-stability makes this job
+      # fail if the rollout does.
+      - name: Deploy to ECS
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render.outputs.task-definition }}
+          cluster: ${{ env.ECS_CLUSTER }}
+          service: ${{ env.ECS_SERVICE }}
+          wait-for-service-stability: true
+
+      # Test the real user path, plus the negative case: the ALB must refuse
+      # anything that didn't come through CloudFront.
+      - name: Smoke test
+        run: |
+          cf=$(aws cloudfront list-distributions \
+            --query "DistributionList.Items[?Comment=='medlab-dev web'].DomainName | [0]" --output text)
+          alb=$(aws elbv2 describe-load-balancers --names "$ALB_NAME" \
+            --query 'LoadBalancers[0].DNSName' --output text)
+
+          echo "CloudFront: https://$cf"
+          curl --fail --silent --show-error --retry 10 --retry-delay 6 --retry-all-errors \
+            "https://$cf/health"
+          echo
+
+          code=$(curl --silent --output /dev/null --write-out '%{http_code}' "http://$alb/health")
+          echo "Direct ALB request returned $code (expected 403)"
+          [ "$code" = "403" ]
+
+          echo "### Deployed \`${GITHUB_SHA::7}\` → https://$cf" >> "$GITHUB_STEP_SUMMARY"

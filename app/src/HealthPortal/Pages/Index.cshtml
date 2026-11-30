@@ -1,0 +1,55 @@
+@page
+@{
+    ViewData["Title"] = "Home";
+}
+<section class="hero py-5">
+    <div class="container py-4">
+        <div class="row align-items-center">
+            <div class="col-lg-7">
+                <h1 class="display-5 fw-bold">Care that connects.</h1>
+                <p class="lead mb-4">CareBridge Health coordinates perioperative and specialty care across our
+                    Riverside, Northgate and Lakeside facilities, with one team and one record.</p>
+                <a class="btn btn-light btn-lg me-2" asp-page="/Providers">Find a provider</a>
+                <a class="btn btn-outline-light btn-lg" asp-page="/Documents">Submit intake forms</a>
+            </div>
+            <div class="col-lg-5 d-none d-lg-block text-center">
+                <i class="bi bi-hospital" style="font-size: 10rem; opacity: .85"></i>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="container py-5">
+    <h2 class="h3 mb-4 text-center">Our services</h2>
+    <div class="row g-4">
+        <div class="col-md-4">
+            <div class="card h-100 border-0 shadow-sm"><div class="card-body">
+                <i class="bi bi-activity service-icon"></i>
+                <h3 class="h5 mt-2">Anesthesia &amp; surgery</h3>
+                <p class="text-body-secondary mb-0">Board-certified anesthesiologists and real-time perioperative monitoring.</p>
+            </div></div>
+        </div>
+        <div class="col-md-4">
+            <div class="card h-100 border-0 shadow-sm"><div class="card-body">
+                <i class="bi bi-heart service-icon"></i>
+                <h3 class="h5 mt-2">Specialty care</h3>
+                <p class="text-body-secondary mb-0">Cardiology, orthopedics and pain management under one roof.</p>
+            </div></div>
+        </div>
+        <div class="col-md-4">
+            <div class="card h-100 border-0 shadow-sm"><div class="card-body">
+                <i class="bi bi-people service-icon"></i>
+                <h3 class="h5 mt-2">Family &amp; pediatrics</h3>
+                <p class="text-body-secondary mb-0">Primary care for every stage of life, with same-week appointments.</p>
+            </div></div>
+        </div>
+    </div>
+</section>
+
+<section class="bg-body-tertiary py-5">
+    <div class="container text-center">
+        <h2 class="h4">New patient?</h2>
+        <p class="text-body-secondary">Upload your intake paperwork before your visit and skip the clipboard.</p>
+        <a class="btn btn-brand" asp-page="/Documents"><i class="bi bi-cloud-upload me-1"></i>Upload documents</a>
+    </div>
+</section>

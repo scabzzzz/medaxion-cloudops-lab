@@ -1,0 +1,9 @@
+:root { --brand: #0f5c6e; --brand-light: #e6f2f4; }
+.bg-brand { background-color: var(--brand); }
+.text-brand { color: var(--brand); }
+.btn-brand { background-color: var(--brand); border-color: var(--brand); color: #fff; }
+.btn-brand:hover { background-color: #0b4654; border-color: #0b4654; color: #fff; }
+.hero { background: linear-gradient(135deg, var(--brand) 0%, #1b8a9e 100%); color: #fff; }
+.service-icon { font-size: 2rem; color: var(--brand); }
+.kv th { width: 14rem; font-weight: 500; color: var(--bs-secondary-color); }
+.kv td { font-family: var(--bs-font-monospace); word-break: break-all; }

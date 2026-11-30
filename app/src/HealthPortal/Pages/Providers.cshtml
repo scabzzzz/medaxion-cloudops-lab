@@ -1,0 +1,51 @@
+@page
+@model ProvidersModel
+@{
+    ViewData["Title"] = "Providers";
+}
+<div class="container py-5">
+    <h1 class="h3 mb-4"><i class="bi bi-person-badge me-2 text-brand"></i>Provider directory</h1>
+
+    @if (!Model.Configured)
+    {
+        <div class="alert alert-secondary">
+            <i class="bi bi-database-slash me-1"></i>
+            The database is not enabled in this environment (<code>enable_database = false</code>).
+        </div>
+    }
+    else if (Model.Error is not null)
+    {
+        <div class="alert alert-warning"><i class="bi bi-exclamation-triangle me-1"></i>@Model.Error</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr><th>Name</th><th>Specialty</th><th>Facility</th><th>Accepting new patients</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in Model.Providers)
+                    {
+                        <tr>
+                            <td>@p.Name</td>
+                            <td>@p.Specialty</td>
+                            <td>@p.Facility</td>
+                            <td>
+                                @if (p.AcceptingPatients)
+                                {
+                                    <span class="badge text-bg-success">Yes</span>
+                                }
+                                else
+                                {
+                                    <span class="badge text-bg-secondary">Waitlist</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="small text-body-secondary">Served from MySQL. @Model.Providers.Count rows.</p>
+    }
+</div>

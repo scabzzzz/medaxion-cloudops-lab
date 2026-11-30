@@ -1,0 +1,25 @@
+# Weekly dependency PRs. Each one runs the normal pipelines (plan/test), so
+# upgrades are reviewed like any other change instead of drifting silently.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: nuget
+    directory: /app
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: /app
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: terraform
+    directories:
+      - /infra/envs/dev
+      - /infra/bootstrap
+    schedule:
+      interval: weekly

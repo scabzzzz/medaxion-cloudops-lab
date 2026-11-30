@@ -1,0 +1,9 @@
+@page
+@model ErrorModel
+@{
+    ViewData["Title"] = "Error";
+}
+<div class="container py-5">
+    <h1 class="h3 text-danger">Something went wrong.</h1>
+    <p>Request ID: <code>@Model.RequestId</code></p>
+</div>

@@ -1,0 +1,28 @@
+# --- .NET build output ---
+bin/
+obj/
+*.user
+TestResults/
+
+# --- Terraform: never commit state, plans, or local provider caches ---
+# State files can contain secrets in plain text; plans can too.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+override.tf
+override.tf.json
+*_override.tf
+# NOTE: .terraform.lock.hcl is intentionally NOT ignored - commit it so
+# CI and laptops resolve identical provider versions.
+
+# --- Local secrets / env ---
+.env
+*.pem
+
+# --- Editors / OS ---
+.vscode/
+.idea/
+.DS_Store

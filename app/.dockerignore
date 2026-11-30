@@ -1,0 +1,9 @@
+# Keep the build context small and never send local build output or secrets
+# to the Docker daemon.
+**/bin/
+**/obj/
+**/TestResults/
+tests/
+docker-compose.yml
+.env
+**/*.md

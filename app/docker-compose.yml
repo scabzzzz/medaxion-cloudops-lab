@@ -1,0 +1,57 @@
+# Local dev: the same image that runs on ECS, plus a throwaway MySQL.
+# S3 is intentionally left unconfigured locally (the Documents page says so).
+#
+#   docker compose up --build      # then open http://localhost:8088
+#   docker compose down -v         # stop and delete the DB volume
+
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      # Local-only throwaway credentials. In AWS the password lives in
+      # Secrets Manager and is injected into the task - never in a file.
+      MYSQL_ROOT_PASSWORD: local-root-only
+      MYSQL_DATABASE: healthportal
+      MYSQL_USER: app
+      MYSQL_PASSWORD: local-app-only
+    # Mirror the RDS parameter group: reject unencrypted connections.
+    command: ["--require-secure-transport=ON"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-plocal-root-only"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - dbdata:/var/lib/mysql
+
+  web:
+    build: .
+    image: healthportal:local
+    ports:
+      # host:container. The container always listens on 8080 (same as ECS);
+      # the host side defaults to 8088 so it doesn't clash with other services.
+      - "${WEB_PORT:-8088}:8080"
+    environment:
+      DB_HOST: db
+      DB_NAME: healthportal
+      DB_USER: app
+      DB_PASSWORD: local-app-only
+      APP_ENV: local
+      APP_VERSION: local
+    depends_on:
+      db:
+        condition: service_healthy
+    # Same hardening as the ECS task definition, so surprises show up here
+    # first rather than in AWS: read-only root FS + writable /tmp only.
+    read_only: true
+    tmpfs:
+      - /tmp
+    healthcheck:
+      # Same command ECS runs. busybox wget ships with Alpine.
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  dbdata:

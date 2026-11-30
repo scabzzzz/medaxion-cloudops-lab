@@ -1,0 +1,62 @@
+@page
+@model DocumentsModel
+@{
+    ViewData["Title"] = "Documents";
+}
+<div class="container py-5">
+    <h1 class="h3 mb-3"><i class="bi bi-folder2-open me-2 text-brand"></i>Patient intake documents</h1>
+
+    <div class="alert alert-warning">
+        <i class="bi bi-shield-exclamation me-1"></i><strong>Demo — fake data only, no PHI.</strong>
+        Don't upload real personal or medical information.
+    </div>
+
+    @if (!Model.Configured)
+    {
+        <div class="alert alert-secondary">
+            <i class="bi bi-bucket me-1"></i>Document storage is not configured here (no <code>DOCS_BUCKET</code>).
+        </div>
+    }
+    else
+    {
+        @if (Model.Message is not null)
+        {
+            <div class="alert alert-success">@Model.Message</div>
+        }
+        @if (Model.ErrorMessage is not null)
+        {
+            <div class="alert alert-danger">@Model.ErrorMessage</div>
+        }
+
+        <form method="post" enctype="multipart/form-data" class="card card-body mb-4 shadow-sm">
+            <label asp-for="Upload" class="form-label">Upload an intake form (max 5 MB)</label>
+            <div class="input-group">
+                <input asp-for="Upload" type="file" class="form-control" required />
+                <button type="submit" class="btn btn-brand"><i class="bi bi-cloud-upload me-1"></i>Upload</button>
+            </div>
+            <div class="form-text">Stored privately in <code>s3://@Model.BucketName/intake/</code>. Downloads use 5-minute presigned links.</div>
+        </form>
+
+        @if (Model.Documents.Count == 0)
+        {
+            <p class="text-body-secondary">No documents yet.</p>
+        }
+        else
+        {
+            <table class="table align-middle">
+                <thead class="table-light"><tr><th>File</th><th>Size</th><th>Uploaded (UTC)</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var d in Model.Documents)
+                    {
+                        <tr>
+                            <td>@d.FileName</td>
+                            <td>@(d.Size / 1024.0 < 1024 ? $"{d.Size / 1024.0:0.#} KB" : $"{d.Size / 1048576.0:0.#} MB")</td>
+                            <td>@d.LastModified?.ToUniversalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                            <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="@d.DownloadUrl"><i class="bi bi-download"></i> Download</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    }
+</div>
